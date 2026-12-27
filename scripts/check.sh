@@ -14,6 +14,7 @@ scripts=(
   setup.sh
   githooks/pre-commit
   scripts/check.sh
+  scripts/devbook.sh
   tests/contracts.sh
 )
 

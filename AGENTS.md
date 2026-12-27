@@ -11,6 +11,9 @@ agent sees the same brief.
   assume a system version; the mise shims resolve the right one, and
   per-project pins live in a `mise.toml`.
 - **Rust** uses rustup (`cargo`), **Lean** uses elan — not mise.
+- Upgrade shared tools with `dev-up`, never `mise upgrade` or `mise prune`: scheduled
+  jobs name exact runtime versions, and those commands can delete them. `dev-check`
+  reports drift; `dev-up --dry-run` previews an upgrade.
 - A bare `java` on PATH may be a broken system stub; use the mise-provided JDK.
 
 ## Python — uv, never system pip

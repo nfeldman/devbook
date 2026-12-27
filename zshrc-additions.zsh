@@ -55,8 +55,11 @@ alias g='git'
 alias k='kubectl'
 
 # ---- One-command maintenance ----------------------------------------------
-# Refresh the core layers: brew packages (most tools), mise runtimes, Rust.
-alias dev-up='brew update && brew upgrade && mise upgrade && rustup update'
+# dev-up: upgrade brew, mise runtimes, Rust and Lean independently, then check.
+#   dev-up --dry-run lists what would change and installs nothing.
+# dev-check: report drift from the devbook baseline; fixes nothing.
+alias dev-up='/bin/bash "$HOME/.dotfiles/devbook.sh" upgrade'
+alias dev-check='/bin/bash "$HOME/.dotfiles/devbook.sh" check'
 
 # ---- agents-here: one AGENTS.md, every agent — for the CURRENT repo ---------
 # Machine-wide context is wired globally by setup.sh. This is PER-PROJECT: it

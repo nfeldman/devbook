@@ -50,8 +50,9 @@ staging and composition paths.
 |---|---|---|
 | A user can take ownership of a whole-file config without it being overwritten on the next run. | `link()` skips a real destination and appends it to `DIVERGED_LIST`; the later manifest writer persists that list. The contract suite executes the skip and list mutation, but not the manifest write. | That every third-party installer invoked by setup is itself non-destructive. |
 | Managed marked blocks converge instead of multiplying. | `ensure_marked_block()` removes the prior marked region, preserves surrounding content, and writes one current block; the contract suite runs the transition twice. | Full-machine idempotence across every future Homebrew, mise, rustup, or GUI application state. |
-| Private agent context is kept out of the public staging path. | Staging copies only named files from this checkout; private composition writes to `~/.config/dev-env/AGENTS.composed.md` and then sets mode `600`. | Containment from a malicious or mistaken private overlay script, which is trusted host code. This transition is inspected in code but not yet exercised by the contract suite. |
+| Private agent context is kept out of the public staging path. | Staging copies only named files from this checkout; private composition writes to `~/.config/dev-env/AGENTS.composed.md` and then sets mode `600`. | Containment from a malicious or mistaken private overlay script, which is trusted host code. The contract suite checks the mode on a daily refresh, not on a full `setup.sh` run. |
 | A configured private sentinel can stop a matching staged change. | The hook reads a machine-private fixed-string list; the contract suite observes both an allowed staged change and a rejected one. | General secret detection. With no sentinel list, the hook intentionally does nothing; a secret not named by the list is outside its coverage. |
+| Unattended maintenance applies only committed baseline changes and never upgrades packages. | `cmd_sync` reads local `main` through Git, syntax-checks the shell files, and never fetches; tools are probed with downloads disabled; `cmd_daily` calls only sync and check. The contract suite exercises uncommitted edits and a syntax error. | That a committed change is correct: anything valid on local `main` reaches the live shell and agent brief. |
 | The repository defines a specialized AI review lane for infrastructure changes. | The reviewer contract and repository instruction make the steward/conservator lane explicit. | That the lane always runs, or that a reviewer is correct merely because it ran. Findings still require validation against the artifacts and environment. |
 
 ## Design case 1: three stores, three fates
@@ -115,9 +116,11 @@ finding rejected after verification.
 tests write only to a disposable temporary workspace. It currently runs:
 
 - Bash syntax checks and ShellCheck over every repository shell entry point;
-- an accepted change and a rejected change for the private sentinel gate; and
+- an accepted change and a rejected change for the private sentinel gate;
 - real-file takeover and marked-block convergence checks against functions
-  extracted from the installer.
+  extracted from the installer; and
+- dotfile refresh, dry runs, tool execution, job runtimes, upgrade isolation, Rust repair
+  rollback, and notification limits against `scripts/devbook.sh`.
 
 The suite does not install packages or mutate the runner's global configuration.
 A complete release check still needs a real macOS machine: run setup from a clean

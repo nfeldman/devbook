@@ -55,9 +55,10 @@ bash scripts/check.sh
 
 [![Contract checks](https://github.com/nfeldman/devbook/actions/workflows/contract-checks.yml/badge.svg)](https://github.com/nfeldman/devbook/actions/workflows/contract-checks.yml)
 
-That command checks Bash syntax and runs ShellCheck and three contract tests.
-The tests cover both paths through the private sentinel gate, real-file takeover,
-and marked-block convergence.
+That command checks Bash syntax and runs ShellCheck and the contract tests.
+They cover both paths through the private sentinel gate, real-file takeover,
+marked-block convergence, and the maintenance script's refresh, check, repair,
+and notification behavior.
 
 CI does not reproduce a fresh Mac installation, and does not claim to. The
 installer's package-manager paths, GUI applications, and a full second machine
@@ -99,6 +100,7 @@ threat boundaries are in [the design notes](docs/design.md).
 | `machine-steward-reviewer.md` | — | Reusable reviewer persona for infra changes (see below). |
 | `CLAUDE.md` + `.claude/agents/` | — | Wires Claude Code into this repo's conventions and reviewer. |
 | `githooks/pre-commit` | wired via `core.hooksPath` | Sentinel leak gate: blocks commits matching private patterns (the patterns live outside this repo — see Extending). |
+| `scripts/devbook.sh` | `~/.dotfiles/devbook.sh` | Drift check, dotfile refresh, upgrades, and the optional daily job (see Keeping it current). |
 | `scripts/check.sh` + `tests/` | — | Static checks and isolated executable contract tests that leave configured machine state untouched. |
 | `docs/design.md` | — | Design cases, explicit claim boundaries, and validation map. |
 
@@ -150,7 +152,8 @@ fails loudly instead of being silently lost on the next run.
 3. **mise**: run `mise doctor` to confirm it's wired up. Per project, `mise use node@22` etc. writes a `mise.toml`.
 4. **atuin** (optional): `atuin register` to sync/encrypt history across machines, or just use it locally.
 5. **Ollama**: `ollama pull qwen3-coder:30b` (32 GB RAM; see `MODELS.md` for the 16 GB and 64 GB+ picks).
-6. **Claude Code**: run `claude` in a project and follow the login prompt.
+6. **Daily drift check** (optional): `~/.dotfiles/devbook.sh schedule install`. See [Keeping it current](#keeping-it-current).
+7. **Claude Code**: run `claude` in a project and follow the login prompt.
 
 ## Per-project workflow (the modern flow)
 
@@ -236,8 +239,47 @@ unwired, hooks silent (to unwire the leak-gate hook itself:
 
 ## Keeping it current
 
-- `dev-up` (alias installed by the zshrc block) refreshes everything in one go:
-  brew packages, mise runtimes, and the Rust toolchain.
+- **`dev-check`** reports drift. It fixes nothing and stays off the network; it only
+  writes its report to `~/.config/dev-env/last-check.txt`. It *runs* every tool
+  `setup.sh` installs from the command line, because a tool can be on `PATH` and
+  still be broken. It also compares the staged dotfiles with this checkout's
+  `main`, looks for scheduled jobs whose runtime version is gone, and says when
+  the last complete `dev-up` was over 30 days ago.
+- **`dev-up`** upgrades Homebrew, mise runtimes, Rust, and Lean independently, so
+  one failure doesn't leave the rest stale, then runs the check. New mise runtimes
+  go in *beside* the old ones, so a scheduled job that names an exact version keeps
+  working; remove old ones yourself with `mise uninstall`. A runtime with packages
+  installed inside it (`npm -g`, `pip`, `go install`) is **held** and reported
+  instead, because aliases such as `node/lts` would move to a version without them.
+  Move those packages out, then `mise install` the new version yourself. If an interrupted update has
+  broken stable Rust, `dev-up` reinstalls it.
+  **`dev-up --dry-run`** lists what would be upgraded, held, or repaired. It looks
+  versions up online but installs nothing.
+- **Daily job (optional, off by default):** returns the staged dotfiles to this
+  checkout's committed `main` (undoing a `setup.sh` run from another branch), runs
+  the check, and sends a macOS notification if something
+  is wrong, at most weekly for the same problems. It never upgrades packages and
+  never fetches from the network.
+
+  See which dotfiles it would replace, with the differences:
+
+  ```bash
+  ~/.dotfiles/devbook.sh sync --dry-run
+  ```
+
+  Preview the job, turn it on, or turn it off:
+
+  ```bash
+  ~/.dotfiles/devbook.sh schedule show
+  ```
+
+  ```bash
+  ~/.dotfiles/devbook.sh schedule install
+  ```
+
+  ```bash
+  ~/.dotfiles/devbook.sh schedule uninstall
+  ```
 - Re-running `./setup.sh` anytime picks up new additions to this repo — it's idempotent.
 
 ## Reviewing changes with AI (dogfooding)
@@ -265,4 +307,4 @@ commit gate. The README and design-story rewrite includes a compact
 - Prefer **WezTerm** over Ghostty? Replace the Ghostty line with `brew_cask wezterm` and skip `ghostty.config`.
 - Already have a browser you love? Delete the `brew_cask firefox` line.
 - Want tmux instead of Zellij? Swap `brew_formula zellij` for `brew_formula tmux` (configs differ).
-- Everything here is Homebrew-managed: `brew upgrade` keeps it all current.
+- Most of this is Homebrew-managed, but not the runtimes, Rust, Lean, or Claude Code: use `dev-up`, not `brew upgrade` alone.
