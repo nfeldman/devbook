@@ -268,7 +268,7 @@ link "$DOTREPO/zellij.kdl"     "$HOME/.config/zellij/config.kdl"
 # ~/.gitconfig itself stays yours. Wiring it in is ONE reversible include line;
 # your own ~/.gitconfig settings still override anything in the include.
 if command -v git >/dev/null 2>&1; then
-  if git config --global --get-all include.path 2>/dev/null | grep -qF "$DOTREPO/gitconfig-devbook"; then
+  if grep -qF "$DOTREPO/gitconfig-devbook" <<< "$(git config --global --get-all include.path 2>/dev/null)"; then
     ok "git include already wired"
   else
     info "Adding include.path $DOTREPO/gitconfig-devbook to git global config"
@@ -281,13 +281,13 @@ if command -v git >/dev/null 2>&1; then
   # overlay gone ⇒ the stale include is unwired, so a re-run restores the exactly-
   # public state instead of leaving a dead reference behind.
   if [[ -f "$OVERLAY/gitconfig" ]]; then
-    if git config --global --get-all include.path 2>/dev/null | grep -qF "$OVERLAY/gitconfig"; then
+    if grep -qF "$OVERLAY/gitconfig" <<< "$(git config --global --get-all include.path 2>/dev/null)"; then
       ok "overlay git include already wired"
     else
       info "Adding include.path $OVERLAY/gitconfig to git global config"
       git config --global --add include.path "$OVERLAY/gitconfig"
     fi
-  elif git config --global --get-all include.path 2>/dev/null | grep -qF "$OVERLAY/gitconfig"; then
+  elif grep -qF "$OVERLAY/gitconfig" <<< "$(git config --global --get-all include.path 2>/dev/null)"; then
     info "Removing stale overlay git include (overlay absent)"
     git config --global --fixed-value --unset include.path "$OVERLAY/gitconfig" \
       || warn "could not unwire overlay include — remove it from ~/.gitconfig by hand"

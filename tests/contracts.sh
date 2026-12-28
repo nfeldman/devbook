@@ -74,6 +74,46 @@ test_sentinel_gate_red_and_green() {
     return 1
   fi
   assert_contains "BLOCKED" "$TEST_ROOT/sentinel.out" || return 1
+
+  # A match early in a large diff: a pipe into `grep -q` once let this through.
+  { printf 'private-marker\n'; seq 1 200000; } > "$repo/example.txt"
+  git -C "$repo" add example.txt
+  if (cd "$repo" && HOME="$test_home" bash "$ROOT/githooks/pre-commit") \
+      >"$TEST_ROOT/sentinel.out" 2>&1; then
+    diagnose "sentinel gate accepted a marker in a large diff"
+  fi
+  assert_contains "BLOCKED" "$TEST_ROOT/sentinel.out"
+
+  # Content that `git diff` would not show as plain text is still searched.
+  local kind
+  for kind in nul external badbyte; do
+    printf 'safe content\n' > "$repo/example.txt"
+    case "$kind" in
+      nul)      printf 'a\0b\nprivate-marker\n' > "$repo/example.txt" ;;
+      external) printf 'private-marker\n' > "$repo/example.txt"; git -C "$repo" config diff.external true ;;
+      badbyte)  printf '\351 private-marker\n' > "$repo/example.txt" ;;
+    esac
+    git -C "$repo" add example.txt
+    if (cd "$repo" && HOME="$test_home" LC_ALL=en_US.UTF-8 bash "$ROOT/githooks/pre-commit") >/dev/null 2>&1; then
+      diagnose "sentinel gate accepted a marker hidden by: $kind"
+    fi
+    git -C "$repo" config --unset diff.external || true
+  done
+
+  # If the search itself fails, the gate must block, not pass.
+  printf 'safe content\n' > "$repo/example.txt"
+  git -C "$repo" add example.txt
+  chmod 000 "$test_home/.dotfiles.local/sentinels.txt"
+  if (cd "$repo" && HOME="$test_home" bash "$ROOT/githooks/pre-commit") \
+      >"$TEST_ROOT/sentinel.out" 2>&1; then
+    diagnose "sentinel gate passed without being able to search"
+  fi
+  assert_contains "could not search" "$TEST_ROOT/sentinel.out"
+  rm -f "$test_home/.dotfiles.local/sentinels.txt"
+  ln -s /nonexistent "$test_home/.dotfiles.local/sentinels.txt"
+  if (cd "$repo" && HOME="$test_home" bash "$ROOT/githooks/pre-commit") 2>/dev/null; then
+    diagnose "sentinel gate treated a broken link as no list"
+  fi
 }
 
 test_real_file_takeover_is_preserved() {

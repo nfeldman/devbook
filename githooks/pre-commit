@@ -7,16 +7,31 @@
 # undo with: git config --unset core.hooksPath
 set -euo pipefail
 PATTERNS="$HOME/.dotfiles.local/sentinels.txt"
+if [[ -L "$PATTERNS" && ! -e "$PATTERNS" ]]; then
+  echo "BLOCKED: $PATTERNS is a broken link, so staged changes cannot be checked." >&2
+  exit 1
+fi
 [[ -s "$PATTERNS" ]] || exit 0
+# Search a file, not a pipe: `grep -q` exits at the first match, and on a large diff
+# the resulting SIGPIPE plus pipefail made a match look like a clean commit.
+STAGED="$(mktemp)"
+trap 'rm -f "$STAGED"' EXIT
+# Search the staged bytes, not a rendering: without these flags a binary file, an
+# external diff tool, or a textconv filter would hide content from the search.
+git -c core.quotePath=false diff --cached -U0 --text --no-ext-diff --no-textconv > "$STAGED"
 # -F: sentinels are names, not regexes; -i: case differences don't launder a leak.
-if git diff --cached -U0 | grep -qiFf "$PATTERNS"; then
-  {
+# LC_ALL=C -a: an invalid byte must not hide the rest of its line.
+rc=0
+LC_ALL=C grep -aqiFf "$PATTERNS" "$STAGED" || rc=$?
+[[ "$rc" != 1 ]] || exit 0   # 1 = searched and found nothing; anything else blocks
+{
+  if [[ "$rc" == 0 ]]; then
     echo "BLOCKED: staged changes match a private sentinel (patterns: $PATTERNS)."
     echo "This repo is public — private content belongs in ~/.dotfiles.local."
     echo "First matches:"
-    # `|| true`: >5 matches makes head close the pipe early (SIGPIPE) — without
-    # the guard, pipefail would exit 141 here instead of reaching the exit 1.
-    git diff --cached -U0 | grep -iFf "$PATTERNS" | head -5 || true
-  } >&2
-  exit 1
-fi
+    LC_ALL=C grep -a -m 5 -iFf "$PATTERNS" "$STAGED" || true
+  else
+    echo "BLOCKED: could not search the staged changes for private sentinels (grep exit $rc)."
+  fi
+} >&2
+exit 1

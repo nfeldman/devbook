@@ -2,6 +2,13 @@
 
 Major milestones only. Routine fixes and maintenance remain in the Git log.
 
+## 2026-12-27 — v0.2.0 keeping machines on the baseline
+
+- Added `scripts/devbook.sh`: a drift check, a dotfile sync from committed `main`,
+  independent upgrade layers with Rust repair, dry runs, and an optional daily
+  launchd job that never upgrades packages.
+- Fixed the private sentinel gate, which let a match in a large staged diff through.
+
 ## 2026-11-26 — Dependency cleanup
 
 - Retired the optional Agent Vault integration and removed its Docker Compose
